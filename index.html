@@ -1,0 +1,981 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>番剧游戏追踪器 | Media Tracker</title>
+    <style>
+        :root {
+            --bg-primary: #0f0f23;
+            --bg-secondary: #1a1a2e;
+            --bg-card: #16213e;
+            --accent-anime: #ff6b9d;
+            --accent-game: #00d4aa;
+            --accent-movie: #ffd93d;
+            --text-primary: #e8e8e8;
+            --text-secondary: #a0a0a0;
+            --border-color: #2a2a4a;
+            --progress-bg: #2a2a4a;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', 'Microsoft YaHei', sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        header {
+            text-align: center;
+            padding: 30px 0;
+            border-bottom: 1px solid var(--border-color);
+            margin-bottom: 30px;
+        }
+
+        header h1 {
+            font-size: 2.5rem;
+            background: linear-gradient(135deg, var(--accent-anime), var(--accent-game));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin-bottom: 10px;
+        }
+
+        header p {
+            color: var(--text-secondary);
+            font-size: 1.1rem;
+        }
+
+        .stats-bar {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 15px;
+            margin-bottom: 30px;
+        }
+
+        .stat-card {
+            background: var(--bg-secondary);
+            border-radius: 12px;
+            padding: 20px;
+            text-align: center;
+            border: 1px solid var(--border-color);
+        }
+
+        .stat-card .number {
+            font-size: 2rem;
+            font-weight: bold;
+        }
+
+        .stat-card.anime .number { color: var(--accent-anime); }
+        .stat-card.game .number { color: var(--accent-game); }
+        .stat-card.movie .number { color: var(--accent-movie); }
+
+        .stat-card .label {
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+            margin-top: 5px;
+        }
+
+        .tabs {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+
+        .tab {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 1rem;
+            background: var(--bg-secondary);
+            color: var(--text-secondary);
+            transition: all 0.3s;
+            border: 1px solid var(--border-color);
+        }
+
+        .tab:hover {
+            background: var(--bg-card);
+        }
+
+        .tab.active {
+            color: white;
+        }
+
+        .tab.active[data-type="anime"] { background: var(--accent-anime); border-color: var(--accent-anime); }
+        .tab.active[data-type="game"] { background: var(--accent-game); border-color: var(--accent-game); }
+        .tab.active[data-type="movie"] { background: var(--accent-movie); border-color: var(--accent-movie); }
+
+        .add-btn {
+            padding: 12px 24px;
+            border: 2px dashed var(--border-color);
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 1rem;
+            background: transparent;
+            color: var(--text-secondary);
+            transition: all 0.3s;
+        }
+
+        .add-btn:hover {
+            border-color: var(--accent-anime);
+            color: var(--accent-anime);
+        }
+
+        .media-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+            gap: 20px;
+        }
+
+        .media-card {
+            background: var(--bg-card);
+            border-radius: 16px;
+            overflow: hidden;
+            border: 1px solid var(--border-color);
+            transition: transform 0.3s, box-shadow 0.3s;
+        }
+
+        .media-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+        }
+
+        .media-card .cover {
+            width: 100%;
+            height: 180px;
+            object-fit: cover;
+            background: var(--bg-secondary);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 4rem;
+        }
+
+        .media-card .content {
+            padding: 20px;
+        }
+
+        .media-card .title {
+            font-size: 1.2rem;
+            font-weight: 600;
+            margin-bottom: 8px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .media-card .type-badge {
+            font-size: 0.7rem;
+            padding: 3px 8px;
+            border-radius: 4px;
+            text-transform: uppercase;
+        }
+
+        .media-card[data-type="anime"] .type-badge { background: var(--accent-anime); }
+        .media-card[data-type="game"] .type-badge { background: var(--accent-game); color: #000; }
+        .media-card[data-type="movie"] .type-badge { background: var(--accent-movie); color: #000; }
+
+        .media-card .meta {
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+            margin-bottom: 15px;
+        }
+
+        .progress-section {
+            margin-top: 15px;
+        }
+
+        .progress-header {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 8px;
+            font-size: 0.9rem;
+        }
+
+        .progress-bar {
+            height: 8px;
+            background: var(--progress-bg);
+            border-radius: 4px;
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            height: 100%;
+            border-radius: 4px;
+            transition: width 0.5s ease;
+        }
+
+        .media-card[data-type="anime"] .progress-fill { background: var(--accent-anime); }
+        .media-card[data-type="game"] .progress-fill { background: var(--accent-game); }
+        .media-card[data-type="movie"] .progress-fill { background: var(--accent-movie); }
+
+        .progress-controls {
+            display: flex;
+            gap: 10px;
+            margin-top: 15px;
+        }
+
+        .progress-controls button {
+            flex: 1;
+            padding: 8px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.9rem;
+            transition: opacity 0.3s;
+        }
+
+        .progress-controls button:hover {
+            opacity: 0.8;
+        }
+
+        .btn-minus {
+            background: var(--bg-secondary);
+            color: var(--text-primary);
+        }
+
+        .btn-plus {
+            background: var(--accent-game);
+            color: #000;
+        }
+
+        .btn-complete {
+            background: var(--accent-anime);
+            color: white;
+        }
+
+        .status-badge {
+            display: inline-block;
+            padding: 4px 10px;
+            border-radius: 4px;
+            font-size: 0.8rem;
+            margin-top: 10px;
+        }
+
+        .status-watching { background: #3b82f6; }
+        .status-completed { background: #22c55e; }
+        .status-onhold { background: #f59e0b; color: #000; }
+        .status-dropped { background: #ef4444; }
+        .status-planned { background: #8b5cf6; }
+
+        .card-actions {
+            display: flex;
+            gap: 10px;
+            margin-top: 15px;
+            padding-top: 15px;
+            border-top: 1px solid var(--border-color);
+        }
+
+        .card-actions button {
+            flex: 1;
+            padding: 8px;
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            cursor: pointer;
+            background: transparent;
+            color: var(--text-secondary);
+            font-size: 0.85rem;
+            transition: all 0.3s;
+        }
+
+        .card-actions button:hover {
+            background: var(--bg-secondary);
+            color: var(--text-primary);
+        }
+
+        .card-actions .delete-btn:hover {
+            background: #ef4444;
+            border-color: #ef4444;
+            color: white;
+        }
+
+        /* Modal */
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.8);
+            z-index: 1000;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .modal-overlay.active {
+            display: flex;
+        }
+
+        .modal {
+            background: var(--bg-secondary);
+            border-radius: 16px;
+            padding: 30px;
+            max-width: 500px;
+            width: 100%;
+            max-height: 90vh;
+            overflow-y: auto;
+        }
+
+        .modal h2 {
+            margin-bottom: 20px;
+            color: var(--accent-anime);
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 8px;
+            color: var(--text-secondary);
+        }
+
+        .form-group input,
+        .form-group select,
+        .form-group textarea {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            font-size: 1rem;
+        }
+
+        .form-group input:focus,
+        .form-group select:focus,
+        .form-group textarea:focus {
+            outline: none;
+            border-color: var(--accent-anime);
+        }
+
+        .form-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+        }
+
+        .modal-actions {
+            display: flex;
+            gap: 10px;
+            margin-top: 25px;
+        }
+
+        .modal-actions button {
+            flex: 1;
+            padding: 12px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 1rem;
+            transition: opacity 0.3s;
+        }
+
+        .modal-actions .cancel-btn {
+            background: var(--bg-card);
+            color: var(--text-primary);
+        }
+
+        .modal-actions .save-btn {
+            background: var(--accent-anime);
+            color: white;
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 60px 20px;
+            color: var(--text-secondary);
+        }
+
+        .empty-state .icon {
+            font-size: 4rem;
+            margin-bottom: 20px;
+        }
+
+        .filter-bar {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+
+        .filter-bar select {
+            padding: 10px 15px;
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            background: var(--bg-secondary);
+            color: var(--text-primary);
+            font-size: 0.9rem;
+        }
+
+        .search-box {
+            flex: 1;
+            min-width: 200px;
+            padding: 10px 15px;
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            background: var(--bg-secondary);
+            color: var(--text-primary);
+            font-size: 0.9rem;
+        }
+
+        .search-box:focus {
+            outline: none;
+            border-color: var(--accent-anime);
+        }
+
+        /* Rating stars */
+        .rating {
+            display: flex;
+            gap: 5px;
+            margin-top: 10px;
+        }
+
+        .rating .star {
+            cursor: pointer;
+            font-size: 1.2rem;
+            color: var(--text-secondary);
+            transition: color 0.2s;
+        }
+
+        .rating .star.active,
+        .rating .star:hover {
+            color: var(--accent-movie);
+        }
+
+        /* Export/Import */
+        .data-actions {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        .data-actions button {
+            padding: 10px 20px;
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            cursor: pointer;
+            background: var(--bg-secondary);
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+            transition: all 0.3s;
+        }
+
+        .data-actions button:hover {
+            background: var(--bg-card);
+            color: var(--text-primary);
+        }
+
+        @media (max-width: 768px) {
+            header h1 {
+                font-size: 1.8rem;
+            }
+
+            .media-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .form-row {
+                grid-template-columns: 1fr;
+            }
+
+            .stats-bar {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>📺 番剧游戏追踪器</h1>
+            <p>追踪你的番剧、游戏和电影进度</p>
+        </header>
+
+        <div class="stats-bar">
+            <div class="stat-card anime">
+                <div class="number" id="anime-count">0</div>
+                <div class="label">番剧</div>
+            </div>
+            <div class="stat-card game">
+                <div class="number" id="game-count">0</div>
+                <div class="label">游戏</div>
+            </div>
+            <div class="stat-card movie">
+                <div class="number" id="movie-count">0</div>
+                <div class="label">电影/剧集</div>
+            </div>
+            <div class="stat-card">
+                <div class="number" id="watching-count">0</div>
+                <div class="label">进行中</div>
+            </div>
+            <div class="stat-card">
+                <div class="number" id="completed-count">0</div>
+                <div class="label">已完成</div>
+            </div>
+        </div>
+
+        <div class="data-actions">
+            <button onclick="exportData()">📤 导出数据</button>
+            <button onclick="document.getElementById('import-file').click()">📥 导入数据</button>
+            <input type="file" id="import-file" accept=".json" style="display:none" onchange="importData(event)">
+        </div>
+
+        <div class="tabs">
+            <button class="tab active" data-type="all" onclick="filterByType('all')">全部</button>
+            <button class="tab" data-type="anime" onclick="filterByType('anime')">🎬 番剧</button>
+            <button class="tab" data-type="game" onclick="filterByType('game')">🎮 游戏</button>
+            <button class="tab" data-type="movie" onclick="filterByType('movie')">🎥 电影/剧集</button>
+            <button class="add-btn" onclick="openModal()">+ 添加新内容</button>
+        </div>
+
+        <div class="filter-bar">
+            <input type="text" class="search-box" placeholder="🔍 搜索标题..." oninput="filterMedia()">
+            <select id="status-filter" onchange="filterMedia()">
+                <option value="all">全部状态</option>
+                <option value="watching">进行中</option>
+                <option value="completed">已完成</option>
+                <option value="onhold">搁置</option>
+                <option value="dropped">弃坑</option>
+                <option value="planned">计划</option>
+            </select>
+            <select id="sort-filter" onchange="filterMedia()">
+                <option value="updated">最近更新</option>
+                <option value="title">按标题</option>
+                <option value="progress">按进度</option>
+                <option value="rating">按评分</option>
+            </select>
+        </div>
+
+        <div class="media-grid" id="media-grid">
+            <!-- Cards will be rendered here -->
+        </div>
+
+        <div class="empty-state" id="empty-state" style="display:none;">
+            <div class="icon">📭</div>
+            <h3>还没有内容</h3>
+            <p>点击上方"添加新内容"开始追踪吧！</p>
+        </div>
+    </div>
+
+    <!-- Add/Edit Modal -->
+    <div class="modal-overlay" id="modal">
+        <div class="modal">
+            <h2 id="modal-title">添加新内容</h2>
+            <form id="media-form" onsubmit="saveMedia(event)">
+                <input type="hidden" id="edit-id">
+                
+                <div class="form-group">
+                    <label>类型</label>
+                    <select id="type" required>
+                        <option value="anime">🎬 番剧</option>
+                        <option value="game">🎮 游戏</option>
+                        <option value="movie">🎥 电影/剧集</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label>标题</label>
+                    <input type="text" id="title" placeholder="例：进击的巨人" required>
+                </div>
+
+                <div class="form-group">
+                    <label>封面图标 (Emoji)</label>
+                    <input type="text" id="cover" placeholder="例：🎭 或留空" maxlength="4">
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>当前进度</label>
+                        <input type="number" id="current" value="0" min="0">
+                    </div>
+                    <div class="form-group">
+                        <label>总进度</label>
+                        <input type="number" id="total" value="12" min="1">
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label>进度单位</label>
+                    <input type="text" id="unit" placeholder="例：集、小时、章节" value="集">
+                </div>
+
+                <div class="form-group">
+                    <label>状态</label>
+                    <select id="status">
+                        <option value="watching">进行中</option>
+                        <option value="completed">已完成</option>
+                        <option value="onhold">搁置</option>
+                        <option value="dropped">弃坑</option>
+                        <option value="planned">计划</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label>评分 (1-10)</label>
+                    <input type="number" id="rating" value="0" min="0" max="10">
+                </div>
+
+                <div class="form-group">
+                    <label>备注</label>
+                    <textarea id="notes" rows="3" placeholder="例：第5集太好哭了..."></textarea>
+                </div>
+
+                <div class="modal-actions">
+                    <button type="button" class="cancel-btn" onclick="closeModal()">取消</button>
+                    <button type="submit" class="save-btn">保存</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        // Data
+        let mediaList = [];
+        let currentFilter = 'all';
+
+        // Initialize
+        function init() {
+            loadData();
+            renderMedia();
+            updateStats();
+        }
+
+        // Load from localStorage
+        function loadData() {
+            const saved = localStorage.getItem('mediaTracker');
+            if (saved) {
+                mediaList = JSON.parse(saved);
+            } else {
+                // Demo data
+                mediaList = [
+                    {
+                        id: 1,
+                        type: 'anime',
+                        title: '葬送的芙莉莲',
+                        cover: '🧙‍♀️',
+                        current: 18,
+                        total: 28,
+                        unit: '集',
+                        status: 'watching',
+                        rating: 9,
+                        notes: '超级好看！精灵视角很特别',
+                        updatedAt: Date.now()
+                    },
+                    {
+                        id: 2,
+                        type: 'game',
+                        title: '艾尔登法环',
+                        cover: '⚔️',
+                        current: 45,
+                        total: 100,
+                        unit: '小时',
+                        status: 'watching',
+                        rating: 10,
+                        notes: '魂系最佳作品，开放世界太棒了',
+                        updatedAt: Date.now() - 86400000
+                    },
+                    {
+                        id: 3,
+                        type: 'movie',
+                        title: '怪奇物语 第4季',
+                        cover: '👹',
+                        current: 9,
+                        total: 9,
+                        unit: '集',
+                        status: 'completed',
+                        rating: 8,
+                        notes: 'Vecna 太帅了',
+                        updatedAt: Date.now() - 172800000
+                    }
+                ];
+                saveData();
+            }
+        }
+
+        // Save to localStorage
+        function saveData() {
+            localStorage.setItem('mediaTracker', JSON.stringify(mediaList));
+        }
+
+        // Render media cards
+        function renderMedia() {
+            const grid = document.getElementById('media-grid');
+            const empty = document.getElementById('empty-state');
+            const search = document.querySelector('.search-box').value.toLowerCase();
+            const statusFilter = document.getElementById('status-filter').value;
+            const sortFilter = document.getElementById('sort-filter').value;
+
+            let filtered = mediaList.filter(m => {
+                if (currentFilter !== 'all' && m.type !== currentFilter) return false;
+                if (statusFilter !== 'all' && m.status !== statusFilter) return false;
+                if (search && !m.title.toLowerCase().includes(search)) return false;
+                return true;
+            });
+
+            // Sort
+            filtered.sort((a, b) => {
+                switch (sortFilter) {
+                    case 'title': return a.title.localeCompare(b.title);
+                    case 'progress': return (b.current / b.total) - (a.current / a.total);
+                    case 'rating': return b.rating - a.rating;
+                    default: return b.updatedAt - a.updatedAt;
+                }
+            });
+
+            if (filtered.length === 0) {
+                grid.innerHTML = '';
+                empty.style.display = 'block';
+            } else {
+                empty.style.display = 'none';
+                grid.innerHTML = filtered.map(m => createCard(m)).join('');
+            }
+        }
+
+        function createCard(media) {
+            const progress = Math.round((media.current / media.total) * 100);
+            const statusLabels = {
+                watching: '进行中',
+                completed: '已完成',
+                onhold: '搁置',
+                dropped: '弃坑',
+                planned: '计划'
+            };
+
+            const stars = '★'.repeat(Math.round(media.rating / 2)) + '☆'.repeat(5 - Math.round(media.rating / 2));
+
+            return `
+                <div class="media-card" data-type="${media.type}" data-id="${media.id}">
+                    <div class="cover">${media.cover || getDefaultEmoji(media.type)}</div>
+                    <div class="content">
+                        <div class="title">
+                            ${media.title}
+                            <span class="type-badge">${media.type}</span>
+                        </div>
+                        <div class="meta">
+                            ${media.rating > 0 ? `<span style="color: var(--accent-movie)">${stars}</span> ${media.rating}/10` : '暂无评分'}
+                        </div>
+                        <span class="status-badge status-${media.status}">${statusLabels[media.status]}</span>
+                        
+                        <div class="progress-section">
+                            <div class="progress-header">
+                                <span>${media.current} / ${media.total} ${media.unit}</span>
+                                <span>${progress}%</span>
+                            </div>
+                            <div class="progress-bar">
+                                <div class="progress-fill" style="width: ${progress}%"></div>
+                            </div>
+                        </div>
+
+                        ${media.status !== 'completed' ? `
+                        <div class="progress-controls">
+                            <button class="btn-minus" onclick="updateProgress(${media.id}, -1)">−1</button>
+                            <button class="btn-plus" onclick="updateProgress(${media.id}, 1)">+1</button>
+                            <button class="btn-complete" onclick="markComplete(${media.id})">✓ 完成</button>
+                        </div>
+                        ` : ''}
+
+                        ${media.notes ? `<div class="meta" style="margin-top:15px;font-style:italic;">"${media.notes}"</div>` : ''}
+
+                        <div class="card-actions">
+                            <button onclick="editMedia(${media.id})">✏️ 编辑</button>
+                            <button class="delete-btn" onclick="deleteMedia(${media.id})">🗑️ 删除</button>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function getDefaultEmoji(type) {
+            switch (type) {
+                case 'anime': return '🎬';
+                case 'game': return '🎮';
+                case 'movie': return '🎥';
+                default: return '📺';
+            }
+        }
+
+        // Update stats
+        function updateStats() {
+            document.getElementById('anime-count').textContent = mediaList.filter(m => m.type === 'anime').length;
+            document.getElementById('game-count').textContent = mediaList.filter(m => m.type === 'game').length;
+            document.getElementById('movie-count').textContent = mediaList.filter(m => m.type === 'movie').length;
+            document.getElementById('watching-count').textContent = mediaList.filter(m => m.status === 'watching').length;
+            document.getElementById('completed-count').textContent = mediaList.filter(m => m.status === 'completed').length;
+        }
+
+        // Filter by type
+        function filterByType(type) {
+            currentFilter = type;
+            document.querySelectorAll('.tab').forEach(t => {
+                t.classList.toggle('active', t.dataset.type === type);
+            });
+            renderMedia();
+        }
+
+        // General filter
+        function filterMedia() {
+            renderMedia();
+        }
+
+        // Update progress
+        function updateProgress(id, delta) {
+            const media = mediaList.find(m => m.id === id);
+            if (media) {
+                media.current = Math.max(0, Math.min(media.total, media.current + delta));
+                media.updatedAt = Date.now();
+                if (media.current >= media.total) {
+                    media.status = 'completed';
+                }
+                saveData();
+                renderMedia();
+                updateStats();
+            }
+        }
+
+        // Mark complete
+        function markComplete(id) {
+            const media = mediaList.find(m => m.id === id);
+            if (media) {
+                media.current = media.total;
+                media.status = 'completed';
+                media.updatedAt = Date.now();
+                saveData();
+                renderMedia();
+                updateStats();
+            }
+        }
+
+        // Modal functions
+        function openModal() {
+            document.getElementById('modal').classList.add('active');
+            document.getElementById('modal-title').textContent = '添加新内容';
+            document.getElementById('media-form').reset();
+            document.getElementById('edit-id').value = '';
+            document.getElementById('unit').value = '集';
+        }
+
+        function closeModal() {
+            document.getElementById('modal').classList.remove('active');
+        }
+
+        function editMedia(id) {
+            const media = mediaList.find(m => m.id === id);
+            if (media) {
+                document.getElementById('modal').classList.add('active');
+                document.getElementById('modal-title').textContent = '编辑内容';
+                document.getElementById('edit-id').value = id;
+                document.getElementById('type').value = media.type;
+                document.getElementById('title').value = media.title;
+                document.getElementById('cover').value = media.cover || '';
+                document.getElementById('current').value = media.current;
+                document.getElementById('total').value = media.total;
+                document.getElementById('unit').value = media.unit;
+                document.getElementById('status').value = media.status;
+                document.getElementById('rating').value = media.rating;
+                document.getElementById('notes').value = media.notes || '';
+            }
+        }
+
+        function saveMedia(e) {
+            e.preventDefault();
+            const editId = document.getElementById('edit-id').value;
+            
+            const data = {
+                type: document.getElementById('type').value,
+                title: document.getElementById('title').value,
+                cover: document.getElementById('cover').value,
+                current: parseInt(document.getElementById('current').value) || 0,
+                total: parseInt(document.getElementById('total').value) || 1,
+                unit: document.getElementById('unit').value,
+                status: document.getElementById('status').value,
+                rating: parseInt(document.getElementById('rating').value) || 0,
+                notes: document.getElementById('notes').value,
+                updatedAt: Date.now()
+            };
+
+            if (editId) {
+                const idx = mediaList.findIndex(m => m.id === parseInt(editId));
+                if (idx !== -1) {
+                    mediaList[idx] = { ...mediaList[idx], ...data };
+                }
+            } else {
+                data.id = Date.now();
+                mediaList.push(data);
+            }
+
+            saveData();
+            renderMedia();
+            updateStats();
+            closeModal();
+        }
+
+        function deleteMedia(id) {
+            if (confirm('确定要删除吗？')) {
+                mediaList = mediaList.filter(m => m.id !== id);
+                saveData();
+                renderMedia();
+                updateStats();
+            }
+        }
+
+        // Export/Import
+        function exportData() {
+            const data = JSON.stringify(mediaList, null, 2);
+            const blob = new Blob([data], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `media-tracker-${new Date().toISOString().slice(0,10)}.json`;
+            a.click();
+        }
+
+        function importData(e) {
+            const file = e.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function(ev) {
+                    try {
+                        const imported = JSON.parse(ev.target.result);
+                        if (Array.isArray(imported)) {
+                            mediaList = [...mediaList, ...imported.map(m => ({...m, id: Date.now() + Math.random()}))];
+                            saveData();
+                            renderMedia();
+                            updateStats();
+                            alert(`成功导入 ${imported.length} 条记录！`);
+                        }
+                    } catch (err) {
+                        alert('导入失败：文件格式错误');
+                    }
+                };
+                reader.readAsText(file);
+            }
+        }
+
+        // Close modal on outside click
+        document.getElementById('modal').addEventListener('click', function(e) {
+            if (e.target === this) closeModal();
+        });
+
+        // Init
+        init();
+    </script>
+</body>
+</html>
